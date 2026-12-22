@@ -1050,6 +1050,19 @@ function RageBot.UpdateRender(deltaTime)
     end
 
 
+    if part and pos then
+        local wstats = getWeaponStats(os.clock())
+        if wstats and wstats.Range and wstats.Range > 0 then
+            local targetDist = (pos - cam.CFrame.Position).Magnitude
+            if targetDist > wstats.Range then
+                part, pos, isBtShot = nil, nil, false
+                RageBot.TargetPart = nil
+                RageBot.TargetPosition = nil
+                RageBot.TargetIsBacktrack = false
+            end
+        end
+    end
+
     local isShooting = UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) or flag("AimbotAutoFire", false) == true
 
      

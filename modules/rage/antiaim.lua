@@ -23,6 +23,10 @@ function AntiAim.Update(deltaTime)
             if AntiAim.OriginalHumanoid.Parent then AntiAim.OriginalHumanoid.AutoRotate = AntiAim.OriginalAutoRotate end
             AntiAim.OriginalHumanoid, AntiAim.OriginalAutoRotate = nil, nil
         end
+        if AntiAim.OriginalNeck and AntiAim.OriginalNeck.Parent and AntiAim.OriginalNeckC0 then
+            AntiAim.OriginalNeck.C0 = AntiAim.OriginalNeckC0
+        end
+        AntiAim.OriginalNeck, AntiAim.OriginalNeckC0 = nil, nil
         AntiAim.PinnedPosition, AntiAim.PinnedCharacter = nil, nil
         return
     end
@@ -150,7 +154,25 @@ function AntiAim.Update(deltaTime)
     local finalYaw = baseYaw + yawOffset
      
     local pinned = AntiAim.PinnedPosition or root.Position
-    root.CFrame = CFrame.new(pinned) * CFrame.Angles(0, finalYaw, 0) * CFrame.Angles(pitchAngle, 0, 0)
+    root.CFrame = CFrame.new(pinned) * CFrame.Angles(0, finalYaw, 0)
+
+    local neck = (char:FindFirstChild("Head") and char.Head:FindFirstChild("Neck"))
+        or (char:FindFirstChild("UpperTorso") and char.UpperTorso:FindFirstChild("Neck"))
+        or (char:FindFirstChild("Torso") and char.Torso:FindFirstChild("Neck"))
+    if neck and neck:IsA("Motor6D") then
+        if AntiAim.OriginalNeck ~= neck then
+            if AntiAim.OriginalNeck and AntiAim.OriginalNeck.Parent and AntiAim.OriginalNeckC0 then
+                AntiAim.OriginalNeck.C0 = AntiAim.OriginalNeckC0
+            end
+            AntiAim.OriginalNeck = neck
+            AntiAim.OriginalNeckC0 = neck.C0
+        end
+        if pitchMode == "Off" then
+            neck.C0 = AntiAim.OriginalNeckC0
+        else
+            neck.C0 = AntiAim.OriginalNeckC0 * CFrame.Angles(pitchAngle, 0, 0)
+        end
+    end
 end
 
 function AntiAim.Start()
