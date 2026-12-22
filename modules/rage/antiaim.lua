@@ -23,10 +23,18 @@ function AntiAim.Update(deltaTime)
             if AntiAim.OriginalHumanoid.Parent then AntiAim.OriginalHumanoid.AutoRotate = AntiAim.OriginalAutoRotate end
             AntiAim.OriginalHumanoid, AntiAim.OriginalAutoRotate = nil, nil
         end
-        if AntiAim.OriginalNeck and AntiAim.OriginalNeck.Parent and AntiAim.OriginalNeckC0 then
-            AntiAim.OriginalNeck.C0 = AntiAim.OriginalNeckC0
+    if AntiAim.OriginalNeck and AntiAim.OriginalNeck.Parent and AntiAim.OriginalNeckC0 then
+        AntiAim.OriginalNeck.C0 = AntiAim.OriginalNeckC0
+    end
+    if AntiAim.SavedHeadLookDisabled ~= nil then
+        local ps = LocalPlayer:FindFirstChild("PlayerScripts")
+        local headLook = ps and ps:FindFirstChild("HeadLook")
+        if headLook and headLook:IsA("LocalScript") then
+            headLook.Disabled = AntiAim.SavedHeadLookDisabled
         end
-        AntiAim.OriginalNeck, AntiAim.OriginalNeckC0 = nil, nil
+        AntiAim.SavedHeadLookDisabled = nil
+    end
+    AntiAim.OriginalNeck, AntiAim.OriginalNeckC0 = nil, nil
         AntiAim.PinnedPosition, AntiAim.PinnedCharacter = nil, nil
         return
     end
@@ -162,10 +170,27 @@ function AntiAim.Update(deltaTime)
     root.CFrame = CFrame.new(pinned) * CFrame.Angles(0, finalYaw, 0)
 
     local myModel = Workspace:FindFirstChild(LocalPlayer.Name) or char
+    local torso = myModel and myModel:FindFirstChild("Torso")
     local head = myModel and myModel:FindFirstChild("Head")
-    local neck = (head and head:FindFirstChild("Neck"))
+    local neck = (torso and torso:FindFirstChild("Neck"))
+        or (head and head:FindFirstChild("Neck"))
         or (myModel and myModel:FindFirstChild("UpperTorso") and myModel.UpperTorso:FindFirstChild("Neck"))
-        or (myModel and myModel:FindFirstChild("Torso") and myModel.Torso:FindFirstChild("Neck"))
+
+    local pitchActive = (pitchMode ~= "Off" or staticHead)
+    local ps = LocalPlayer:FindFirstChild("PlayerScripts")
+    local headLook = ps and ps:FindFirstChild("HeadLook")
+    if headLook and headLook:IsA("LocalScript") then
+        if pitchActive then
+            if AntiAim.SavedHeadLookDisabled == nil then
+                AntiAim.SavedHeadLookDisabled = headLook.Disabled
+            end
+            headLook.Disabled = true
+        elseif AntiAim.SavedHeadLookDisabled ~= nil then
+            headLook.Disabled = AntiAim.SavedHeadLookDisabled
+            AntiAim.SavedHeadLookDisabled = nil
+        end
+    end
+
     if neck and neck:IsA("Motor6D") then
         if AntiAim.OriginalNeck ~= neck then
             if AntiAim.OriginalNeck and AntiAim.OriginalNeck.Parent and AntiAim.OriginalNeckC0 then
@@ -174,13 +199,25 @@ function AntiAim.Update(deltaTime)
             AntiAim.OriginalNeck = neck
             AntiAim.OriginalNeckC0 = neck.C0
         end
-        if pitchMode == "Off" and not staticHead then
-            neck.C0 = AntiAim.OriginalNeckC0
-        elseif staticHead then
-            local basePos = AntiAim.OriginalNeckC0.Position
-            neck.C0 = CFrame.new(basePos) * CFrame.Angles(pitchAngle, 0, 0)
+        local n0 = AntiAim.OriginalNeckC0
+        if pitchActive then
+            local rot = CFrame.Angles(0, 0, 0) * CFrame.Angles(pitchAngle, 0, 0)
+            neck.C0 = CFrame.new(n0.Position) * rot * n0.Rotation
         else
-            neck.C0 = AntiAim.OriginalNeckC0 * CFrame.Angles(pitchAngle, 0, 0)
+            neck.C0 = n0
+        end
+    end
+
+    if pitchActive then
+        local now = os.clock()
+        if not AntiAim.LastLookSent or (now - AntiAim.LastLookSent) >= 0.05 then
+            AntiAim.LastLookSent = now
+            local lookRemote = game:GetService("ReplicatedStorage"):FindFirstChild("LookRemote")
+            if lookRemote and lookRemote:IsA("RemoteEvent") then
+                pcall(function()
+                    lookRemote:FireServer(math.round(pitchAngle * 100) / 100, 0)
+                end)
+            end
         end
     end
 end
