@@ -150,7 +150,6 @@ function AntiAim.Update(deltaTime)
     end
 
     local pitchMode = flag("AAPitch", "Off")
-    local staticHead = flag("AAStaticHead", false) == true
     local pitchAngle = 0
     if pitchMode == "Down" then
         pitchAngle = math.rad(-89)
