@@ -226,7 +226,8 @@ end
 function AntiAim.Start()
     if AntiAim.Started then return end
     AntiAim.Started = true
-    TaskManager.AddConnection("AntiAimApply", RunService.RenderStepped, AntiAim.Update)
+    pcall(function() RunService:UnbindFromRenderStep("GS_AntiAim") end)
+    RunService:BindToRenderStep("GS_AntiAim", Enum.RenderPriority.Last.Value, AntiAim.Update)
     if Library then
         Library.UnloadHooks = Library.UnloadHooks or {}
         table.insert(Library.UnloadHooks, AntiAim.Shutdown)
@@ -234,6 +235,7 @@ function AntiAim.Start()
 end
 
 function AntiAim.Shutdown()
+    pcall(function() RunService:UnbindFromRenderStep("GS_AntiAim") end)
     TaskManager.RemoveConnection("AntiAimApply")
     if AntiAim.OriginalHumanoid and AntiAim.OriginalHumanoid.Parent then
         AntiAim.OriginalHumanoid.AutoRotate = AntiAim.OriginalAutoRotate
