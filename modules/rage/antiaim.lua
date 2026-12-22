@@ -153,42 +153,37 @@ end
 
 function AntiAim.InstallShotHook()
     if AntiAim.ShotHookInstalled then return true end
-    if type(getrawmetatable) ~= "function" or type(setreadonly) ~= "function" then return false end
+    -- ВАЖНО: только через hookmetamethod. Прямая запись mt.__namecall ломала
+    -- __namecall-хук рейджа (silent aim по Raycast'ам), потому что перетирала
+    -- его вместо того, чтобы встать в цепочку. hookmetamethod чейнится.
+    if type(hookmetamethod) ~= "function" or type(getnamecallmethod) ~= "function" then
+        return false
+    end
     local ok = pcall(function()
-        local mt = getrawmetatable(game)
-        if type(mt) ~= "table" then error("no metatable") end
-        local original = mt.__namecall
-        if type(original) ~= "function" then error("no __namecall") end
-        AntiAim.OldNamecall = original
         local wrapper = function(self, ...)
-            if getnamecallmethod and getnamecallmethod() == "FireServer" and AntiAim.IsShotRemote(self) then
+            if AntiAim.ShotHookActive and getnamecallmethod() == "FireServer" and AntiAim.IsShotRemote(self) then
                 AntiAim.Suspend()
-                local results = table.pack(pcall(original, self, ...))
+                local results = table.pack(pcall(AntiAim.OldNamecall, self, ...))
                 AntiAim.Resume()
                 if not results[1] then return nil end
                 return table.unpack(results, 2, results.n)
             end
-            return original(self, ...)
+            return AntiAim.OldNamecall(self, ...)
         end
         if type(newcclosure) == "function" then wrapper = newcclosure(wrapper) end
-        setreadonly(mt, false)
-        mt.__namecall = wrapper
-        setreadonly(mt, true)
+        AntiAim.OldNamecall = hookmetamethod(game, "__namecall", wrapper)
+        AntiAim.ShotHookActive = true
         AntiAim.ShotHookInstalled = true
     end)
     return ok and AntiAim.ShotHookInstalled == true
 end
 
 function AntiAim.RemoveShotHook()
-    if not AntiAim.ShotHookInstalled or not AntiAim.OldNamecall then return end
-    pcall(function()
-        local mt = getrawmetatable(game)
-        setreadonly(mt, false)
-        mt.__namecall = AntiAim.OldNamecall
-        setreadonly(mt, true)
-    end)
-    AntiAim.OldNamecall = nil
+    -- Разхукать __namecall безопасно нельзя (можно порвать чужой хук), поэтому
+    -- просто выключаем нашу ветку: враппер остаётся в цепочке, но ничего не делает.
+    AntiAim.ShotHookActive = false
     AntiAim.ShotHookInstalled = false
+    AntiAim.OldNamecall = nil
 end
 
 function AntiAim.SyncHeadLook(pitchAngle)
