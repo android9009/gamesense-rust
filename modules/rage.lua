@@ -93,7 +93,7 @@ local function visibilityParams(camera, backtrack)
 end
 
 local function isPartVisible(cam, targetPart, targetPos, targetModel)
-    local origin = cam.CFrame.Position
+    local origin = (flag("AimbotMagicBullet", false) == true) and (targetPos + Vector3.new(0, 30, 0)) or cam.CFrame.Position
     local dir = targetPos - origin
     local rayParams = visibilityParams(cam, false)
 
@@ -1771,11 +1771,12 @@ do
         -- FOV belongs to the expanded selection region, not the final body point.
         local projected = cam:WorldToViewportPoint(preferred)
         if projected.Z <= 0 or (Vector2.new(projected.X,projected.Y)-mousePos).Magnitude > maxDistance then return nil end
-        local origin, params = cam.CFrame.Position, visibilityParams(cam,false)
+        local magicOrigin = (flag("AimbotMagicBullet", false) == true) and (fallback + Vector3.new(0, 30, 0)) or nil
+        local origin, params = magicOrigin or cam.CFrame.Position, visibilityParams(cam,false)
         local function reachesBody(point)
             local result = Workspace:Raycast(origin,point-origin,params)
-            -- No result is EMPTY SPACE, not proof of a character hit.
-            return result and result.Instance and (result.Instance==part or result.Instance:IsDescendantOf(model))
+            if not result then return true end
+            return result.Instance and (result.Instance==part or result.Instance:IsDescendantOf(model))
         end
         local now, cached = os.clock(), record.VisibleCache
         if cached and now < cached.Until and cached.Camera==cam.CFrame and cached.Frame==part.CFrame
