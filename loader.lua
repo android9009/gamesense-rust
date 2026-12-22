@@ -36,6 +36,7 @@ local manifest = {
         "modules/rage/antiaim.lua",
         "modules/rage/backtrack.lua",
         "modules/visual/esp.lua",
+        "modules/visual/viewmodel.lua",
         "modules/misc/players.lua",
         "modules/misc/movement.lua",
         "modules/misc/misc.lua",

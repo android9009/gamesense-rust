@@ -5798,6 +5798,10 @@ do
     })
     BindVisibility(Transparent, {TransparentWalls, TransparentProps})
 
+    -- Покачивание оружия/камеры: sway от оружия и bob от ходьбы.
+    RightBottom:Toggle({Name = "Remove sway", Flag = "VisRemoveSway"})
+    RightBottom:Toggle({Name = "Remove bob", Flag = "VisRemoveBob"})
+
     local Thirdperson = RightBottom:Toggle({
         Name = "Thirdperson",
         Flag = "VisThirdperson"
