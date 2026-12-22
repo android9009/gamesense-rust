@@ -2034,8 +2034,15 @@ do
         end
     end
 
+    local wmElapsed = 0.15
     function WeaponMods.Start()
-        TaskManager.AddConnection("WeaponMods", RunService.RenderStepped, WeaponMods.Update)
+        wmElapsed = 0.15
+        TaskManager.AddConnection("WeaponMods", RunService.Heartbeat, function(dt)
+            wmElapsed += (dt or 0)
+            if wmElapsed < 0.15 then return end
+            wmElapsed = 0
+            WeaponMods.Update()
+        end)
     end
     function WeaponMods.Stop()
         TaskManager.RemoveConnection("WeaponMods")
