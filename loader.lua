@@ -1,5 +1,5 @@
  
-local BASE = "https://raw.githubusercontent.com/android9009/gamesense-rust/main/"
+local BASE = "https://raw.githubusercontent.com/android9009/gamesense-rust/arena/1d125a41-gamesense-rust/"
 assert(type(loadstring) == "function", "Gamesense requires loadstring support")
 
 local function fetch(path)
