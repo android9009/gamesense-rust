@@ -28,19 +28,19 @@ end
 local manifest = {
     ui = "gamesense.lua",
     sources = {
-        "modules/core.lua",
-        "modules/chams_layers.lua",
-        "modules/visuals.lua",
+        "modules/core/core.lua",
+        "modules/visual/chams.lua",
+        "modules/visual/visuals.lua",
 
-        "modules/rage.lua",
-        "modules/antiaim.lua",
-        "modules/backtrack.lua",
-        "modules/esp.lua",
-        "modules/players.lua",
-        "modules/movement.lua",
-        "modules/misc.lua",
-        "modules/legit.lua",
-        "modules/exports.lua",
+        "modules/rage/rage.lua",
+        "modules/rage/antiaim.lua",
+        "modules/rage/backtrack.lua",
+        "modules/visual/esp.lua",
+        "modules/misc/players.lua",
+        "modules/misc/movement.lua",
+        "modules/misc/misc.lua",
+        "modules/legit/legit.lua",
+        "modules/core/exports.lua",
     },
 }
 local uiSource = fetch(manifest.ui)
