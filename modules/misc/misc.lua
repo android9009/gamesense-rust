@@ -452,7 +452,17 @@ do
     function Misc.Start()
         if active then return end
         active, Misc.Started = true, true
-        TaskManager.AddConnection("MiscApply", RunService.RenderStepped, Misc.Update)
+        -- Misc.Update раньше крутился в RenderStepped каждый кадр и перебирал
+        -- всех игроков/парты (anti-fling), кэш эффектов и флаги - это заметно
+        -- било по FPS. Всё это не требует частоты кадров, поэтому 10 Гц на
+        -- Heartbeat более чем достаточно.
+        local accumulator = 0.1
+        TaskManager.AddConnection("MiscApply", RunService.Heartbeat, function(deltaTime)
+            accumulator += math.max(deltaTime or 0, 0)
+            if accumulator < 0.1 then return end
+            accumulator = 0
+            Misc.Update()
+        end)
         TaskManager.AddConnection("MiscWorldAdded", Workspace.DescendantAdded, consider)
         TaskManager.AddConnection("MiscLightingAdded", Lighting.ChildAdded, considerEffect)
     end

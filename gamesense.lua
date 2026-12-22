@@ -10938,8 +10938,14 @@ end
 local menuOpen = true
 Library:Connection(RunService.RenderStepped, function()
     if menuOpen then
-        InputService.MouseBehavior = Enum.MouseBehavior.Default
-        InputService.MouseIconEnabled = true
+        -- Пишем свойства только когда они реально отличаются: раньше это
+        -- происходило каждый кадр без пользы.
+        if InputService.MouseBehavior ~= Enum.MouseBehavior.Default then
+            InputService.MouseBehavior = Enum.MouseBehavior.Default
+        end
+        if not InputService.MouseIconEnabled then
+            InputService.MouseIconEnabled = true
+        end
     end
 end)
 local ContextActionService = game:GetService("ContextActionService")

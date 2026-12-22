@@ -245,6 +245,10 @@ local function triggerUpdate(cam, now)
         LegitBot.HoverTarget = nil
         return
     end
+    -- Триггербот тоже стрелял сканом каждый кадр; 30 Гц более чем достаточно
+    -- (задержка ~33 мс) и снимает с кадра десятки рейкастов.
+    if now - (LegitBot.TriggerScanAt or 0) < 1 / 30 then return end
+    LegitBot.TriggerScanAt = now
 
     -- Ищем хитбокс врага рядом с прицелом: прямой триггер - впритык к центру,
     -- с магнитом - в радиусе побольше и с доводкой камеры на хитбокс.
@@ -334,7 +338,17 @@ function LegitBot.Update(dt)
     end
 
     if legitAimActive() and not rageBusy and not autoInputPaused() then
-        local target, part, ang = findLegitTarget(cam, now)
+        -- Поиск цели = перебор игроков и хитбоксов с рейкастами. На 144 Гц это
+        -- делалось 144 раза в секунду без пользы, поэтому сканируем не чаще
+        -- 60 раз в секунду, а между сканами работаем с последним результатом.
+        local target, part, ang
+        local lastScan = LegitBot.LastScan
+        if not lastScan or now - lastScan.Time >= 1 / 60 then
+            target, part, ang = findLegitTarget(cam, now)
+            LegitBot.LastScan = {Time = now, Target = target, Part = part, Angle = ang}
+        else
+            target, part, ang = lastScan.Target, lastScan.Part, lastScan.Angle
+        end
         if target ~= LegitBot.Target then
             LegitBot.Target = target
             LegitBot.LockAt = now

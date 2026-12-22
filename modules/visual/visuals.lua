@@ -516,7 +516,13 @@ local function OnShotUpdate()
     end
 end
 
+-- Highlight сам следует за моделью, поэтому пересобирать список целей 144 раза
+-- в секунду не нужно: 30 Гц визуально неотличимы, но экономят половину кадра.
+local chamsAccumulator = 1
 function ChamsRuntime.Apply(deltaTime)
+    chamsAccumulator += math.max(deltaTime or (1 / 60), 0)
+    if chamsAccumulator < 1 / 30 then return end
+    chamsAccumulator = 0
     OnShotUpdate()
     local enemies = flag("VisPlayer", false) == true or flag("VisPlayerWall", false) == true
     local teammates = flag("VisTeammate", false) == true or flag("VisTeammateWall", false) == true
@@ -1063,14 +1069,23 @@ function World.Shutdown()
     killWeather()
     restore()
 end
+-- apply() переписывает десятки свойств Lighting/Fog/Atmosphere каждый кадр,
+-- хотя визуально это не нужно чаще 30 Гц.
+local worldAcc = 0
+local function applyThrottled(deltaTime)
+    worldAcc += math.max(deltaTime or (1 / 60), 0)
+    if worldAcc < 1 / 30 then return end
+    worldAcc = 0
+    apply()
+end
 function World.Start()
     snap = snap or capture()
     pcall(function() RunService:UnbindFromRenderStep(STEP) end)
     local ok = pcall(function()
-        RunService:BindToRenderStep(STEP, Enum.RenderPriority.Last.Value + 10, apply)
+        RunService:BindToRenderStep(STEP, Enum.RenderPriority.Last.Value + 10, applyThrottled)
     end)
     if not ok then
-        TaskManager.AddConnection("WorldApply", RunService.RenderStepped, apply)
+        TaskManager.AddConnection("WorldApply", RunService.RenderStepped, applyThrottled)
     end
     if Library then
         Library.UnloadHooks = Library.UnloadHooks or {}
@@ -1191,7 +1206,7 @@ do
                 if bodyTransparency[object] == nil then
                     bodyTransparency[object] = object.LocalTransparencyModifier
                 end
-                if not localBodyTransparent then
+                if not localBodyTransparent and object.LocalTransparencyModifier ~= 0 then
                     object.LocalTransparencyModifier = 0
                 end
             end
@@ -1246,19 +1261,28 @@ do
             end
         end
     end
+    local appliedWalls, appliedProps
     local function applyEffects(dt)
         local current = Workspace.CurrentCamera
         if not current then return end
         scanAcc += dt or 0
-        if scanAcc >= 0.3 then
+        -- GetPartBoundsInRadius на 180 стадов - самая тяжёлая операция в кадре,
+        -- поэтому сканируем реже (прозрачность всё равно обновляется плавно).
+        if scanAcc >= 0.5 then
             scanAcc = 0
+            appliedWalls, appliedProps = nil, nil
             scanTransparent()
         elseif flag("VisTransparent", false) == true then
             local walls = math.clamp(flag("VisTransparentWalls", 50) / 100, 0, 1)
             local props = math.clamp(flag("VisTransparentProps", 50) / 100, 0, 1)
-            for part, kind in pairs(cache) do
-                if kind and part.Parent then
-                    part.LocalTransparencyModifier = kind == "wall" and walls or props
+            -- Перезаписываем прозрачность только когда реально поменялись
+            -- ползунки: иначе это был лишний обход всех партов каждый кадр.
+            if walls ~= appliedWalls or props ~= appliedProps then
+                appliedWalls, appliedProps = walls, props
+                for part, kind in pairs(cache) do
+                    if kind and part.Parent then
+                        part.LocalTransparencyModifier = kind == "wall" and walls or props
+                    end
                 end
             end
         end

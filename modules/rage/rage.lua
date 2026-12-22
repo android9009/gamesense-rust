@@ -179,12 +179,32 @@ local function isPartVisible(cam, targetPart, targetPos, targetModel)
     return false
 end
 
-function RageBot.GetHitboxParts(model)
+local EMPTY_HITBOXES = {}
+local hitboxPartCache = setmetatable({}, {__mode = "k"})
+
+-- Позиция хитбокса зависит от текущего положения/поворота парта, поэтому её
+-- нельзя держать в кэше - пересчитываем на каждом обращении. А вот сам поиск
+-- партов (FindFirstChild + gsub по имени на каждый хитбокс каждой цели каждый
+-- кадр) кэшируем: он и был основным пожирателем кадра в рейдже.
+local function refreshHitboxPositions(results)
+    for i = 1, #results do
+        local entry = results[i]
+        local source = entry.Part
+        if not source.Parent then
+            return false
+        end
+        local position = source.Position
+        local fraction = entry.YFrac
+        if fraction and fraction ~= 0 then
+            position = position + source.CFrame.UpVector * (source.Size.Y * fraction)
+        end
+        entry.Position = position
+    end
+    return true
+end
+
+local function buildHitboxParts(model, selected)
     local results = {}
-    if not model then return results end
-    local selected = profileFlag("Rage", "AimbotHitbox", {"Head","Chest"})
-    if type(selected) ~= "table" then selected = {selected} end
-    if #selected == 0 then selected = {"Head","Chest"} end
     local enabled = {}
     for _,name in ipairs(selected) do enabled[name] = true end
     local indexed
@@ -206,11 +226,7 @@ function RageBot.GetHitboxParts(model)
     local upper, lower, torso = part("UpperTorso"),part("LowerTorso"),part("Torso")
     local function add(source,group,yFraction)
         if not source then return end
-        local position = source.Position
-        if yFraction and yFraction ~= 0 then
-            position = position + source.CFrame.UpVector*(source.Size.Y*yFraction)
-        end
-        results[#results+1] = {Part=source,Position=position,Name=group}
+        results[#results+1] = {Part=source,YFrac=yFraction or 0,Position=source.Position,Name=group}
     end
     if enabled.Head then add(part("Head"),"Head",.5) end
     if enabled.Neck then
@@ -242,6 +258,24 @@ function RageBot.GetHitboxParts(model)
     return results
 end
 
+function RageBot.GetHitboxParts(model)
+    if not model then return EMPTY_HITBOXES end
+    local selected = profileFlag("Rage", "AimbotHitbox", {"Head","Chest"})
+    if type(selected) ~= "table" then selected = {selected} end
+    if #selected == 0 then selected = {"Head","Chest"} end
+    local signature = #selected == 1 and selected[1] or table.concat(selected, "\1")
+    local cached = hitboxPartCache[model]
+    if cached and cached.Signature == signature and os.clock() < cached.Expires then
+        if refreshHitboxPositions(cached.Parts) then
+            return cached.Parts
+        end
+    end
+    local results = buildHitboxParts(model, selected)
+    refreshHitboxPositions(results)
+    hitboxPartCache[model] = {Signature = signature, Parts = results, Expires = os.clock() + 0.5}
+    return results
+end
+
 -- Точка на хитбоксе, максимально далёкая от тела: считаем по реальной геометрии
 -- парта - луч от ядра тела (торса) через центр хитбокса до его поверхности.
 -- Для головы это верх головы: стреляя туда, пуля даже с погрешностью с гораздо
@@ -268,13 +302,30 @@ end
 -- Мультипойнт: дополнительные точки внутри хитбокса (ухо, глаз, челюсть...).
 -- Процент масштаба = как далеко точки от центра и сколько их: 0 - выключено,
 -- дальше - больше точек и шире разброс по объёму хитбокса.
-local function multipointPoints(part, basePos, groupName)
+-- Комбинации вынесены в константу: раньше 20 таблиц создавались на каждый
+-- вызов multipointPoints (а он идёт на каждый хитбокс каждой цели каждый кадр).
+local MULTIPOINT_COMBOS = {
+    {1, 1, 0}, {-1, 1, 0}, {1, -1, 0}, {-1, -1, 0},
+    {1, 0, 1}, {-1, 0, 1}, {1, 0, -1}, {-1, 0, -1},
+    {0, 1, 1}, {0, -1, 1}, {0, 1, -1}, {0, -1, -1},
+    {1, 1, 1}, {-1, 1, 1}, {1, -1, 1}, {1, 1, -1},
+    {-1, -1, 1}, {-1, 1, -1}, {1, -1, -1}, {-1, -1, -1},
+}
+local multipointSelection = {Signature = false, Set = {}}
+local function multipointEnabledGroups()
     local sel = profileFlag("Rage", "AimbotMultipoint", {})
     if type(sel) ~= "table" then sel = {sel} end
-    local enabled = false
-    for _, name in ipairs(sel) do
-        if name == groupName then enabled = true break end
+    local signature = table.concat(sel, ",")
+    if multipointSelection.Signature ~= signature then
+        local set = {}
+        for _, name in ipairs(sel) do set[name] = true end
+        multipointSelection.Signature, multipointSelection.Set = signature, set
     end
+    return multipointSelection.Set
+end
+
+local function multipointPoints(part, basePos, groupName)
+    local enabled = multipointEnabledGroups()[groupName] == true
     local scalePct = tonumber(profileFlag("Rage", "AimbotMultipointScale", 0)) or 0
     if not enabled or scalePct <= 0 or not (part and part:IsA("BasePart")) then
         return {basePos}
@@ -284,17 +335,10 @@ local function multipointPoints(part, basePos, groupName)
     local half = part.Size * 0.5
     local center = cf:PointToObjectSpace(basePos)
     local ox, oy, oz = half.X * 0.85 * frac, half.Y * 0.85 * frac, half.Z * 0.85 * frac
-    local combos = {
-        {1, 1, 0}, {-1, 1, 0}, {1, -1, 0}, {-1, -1, 0},
-        {1, 0, 1}, {-1, 0, 1}, {1, 0, -1}, {-1, 0, -1},
-        {0, 1, 1}, {0, -1, 1}, {0, 1, -1}, {0, -1, -1},
-        {1, 1, 1}, {-1, 1, 1}, {1, -1, 1}, {1, 1, -1},
-        {-1, -1, 1}, {-1, 1, -1}, {1, -1, -1}, {-1, -1, -1},
-    }
     local count = frac <= 0.34 and 4 or (frac <= 0.67 and 12 or 20)
     local points = {basePos}
     for i = 1, count do
-        local c = combos[i]
+        local c = MULTIPOINT_COMBOS[i]
         local lp = center + Vector3.new(c[1] * ox, c[2] * oy, c[3] * oz)
         lp = Vector3.new(
             math.clamp(lp.X, -half.X * 0.95, half.X * 0.95),
