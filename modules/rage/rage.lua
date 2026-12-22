@@ -94,45 +94,49 @@ end
 
 local MAGIC_BULLET_OFFSETS = {
     Vector3.new(0, 30, 0),
-    Vector3.new(0, 20, 0),
-    Vector3.new(0, 12, 0),
-    Vector3.new(0, 6, 0),
-    Vector3.new(0, 3, 0),
-    Vector3.new(6, 4, 0),
-    Vector3.new(-6, 4, 0),
-    Vector3.new(0, 4, 6),
-    Vector3.new(0, 4, -6),
-    Vector3.new(12, 4, 0),
-    Vector3.new(-12, 4, 0),
-    Vector3.new(0, 4, 12),
-    Vector3.new(0, 4, -12),
-    Vector3.new(6, 0, 0),
-    Vector3.new(-6, 0, 0),
-    Vector3.new(0, 0, 6),
-    Vector3.new(0, 0, -6),
+    Vector3.new(0, 15, 0),
+    Vector3.new(0, 5, 0),
+    Vector3.new(8, 3, 0),
+    Vector3.new(-8, 3, 0),
+    Vector3.new(0, 3, 8),
+    Vector3.new(0, 3, -8),
     Vector3.new(12, 0, 0),
     Vector3.new(-12, 0, 0),
-    Vector3.new(0, 0, 12),
-    Vector3.new(0, 0, -12),
 }
 
+local magicBulletCache = setmetatable({}, {__mode = "k"})
+
 local function findMagicBulletOrigin(cam, targetPart, targetPos, targetModel)
+    if targetPart then
+        local cached = magicBulletCache[targetPart]
+        local now = os.clock()
+        if cached and now < cached.Until and (cached.Pos - targetPos).Magnitude < 0.5 then
+            return cached.Origin
+        end
+    end
     local rayParams = visibilityParams(cam, false)
+    local found = nil
     for _, offset in ipairs(MAGIC_BULLET_OFFSETS) do
         local candidate = targetPos + offset
         local result = Workspace:Raycast(candidate, targetPos - candidate, rayParams)
         if not result then
-            return candidate
+            found = candidate
+            break
         end
         local inst = result.Instance
         if inst and (inst == targetPart or (targetModel and inst:IsDescendantOf(targetModel))) then
-            return candidate
+            found = candidate
+            break
         end
         if inst and (not inst.CanCollide or inst.Transparency >= 0.85) then
-            return candidate
+            found = candidate
+            break
         end
     end
-    return nil
+    if targetPart then
+        magicBulletCache[targetPart] = {Until = os.clock() + 0.05, Pos = targetPos, Origin = found}
+    end
+    return found
 end
 
 local function isPartVisible(cam, targetPart, targetPos, targetModel)
