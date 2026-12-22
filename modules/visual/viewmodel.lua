@@ -31,6 +31,37 @@ do
         return false
     end
 
+    -- САМОЕ ГЛАВНОЕ: в Roblox покачивание камеры почти всегда делается через
+    -- Humanoid.CameraOffset (это официальный способ "bob"). Если игра крутит его
+    -- из скрипта оружия, никаких функций "sway/bob" в модулях не найти -
+    -- поэтому просто каждый кадр держим CameraOffset в нуле.
+    local offsetHumanoid, savedOffset
+    local function resetCameraOffset()
+        local character = LocalPlayer.Character
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        local wanted = flag("VisRemoveSway", false) == true or flag("VisRemoveBob", false) == true
+        if not humanoid then
+            offsetHumanoid, savedOffset = nil, nil
+            return
+        end
+        if wanted then
+            if offsetHumanoid ~= humanoid then
+                if offsetHumanoid and offsetHumanoid.Parent and savedOffset then
+                    pcall(function() offsetHumanoid.CameraOffset = savedOffset end)
+                end
+                offsetHumanoid, savedOffset = humanoid, humanoid.CameraOffset
+            end
+            if humanoid.CameraOffset ~= Vector3.zero then
+                pcall(function() humanoid.CameraOffset = Vector3.zero end)
+            end
+        elseif offsetHumanoid then
+            if offsetHumanoid.Parent and savedOffset then
+                pcall(function() offsetHumanoid.CameraOffset = savedOffset end)
+            end
+            offsetHumanoid, savedOffset = nil, nil
+        end
+    end
+
     local function collectModules()
         local list, seen = {}, {}
         local function consider(instance)
@@ -94,6 +125,7 @@ do
     end
 
     function Viewmodel.Update(deltaTime)
+        resetCameraOffset()
         local sway = flag("VisRemoveSway", false) == true
         local bob = flag("VisRemoveBob", false) == true
         if not sway and not bob then
@@ -124,6 +156,7 @@ do
     end
 
     function Viewmodel.Shutdown()
+        pcall(function() RunService:UnbindFromRenderStep("GS_ViewModel") end)
         TaskManager.RemoveConnection("ViewmodelApply")
         Viewmodel.Restore()
         scanTimer, warned = 0, false
@@ -132,7 +165,12 @@ do
     function Viewmodel.Start()
         if Viewmodel.Started then return end
         Viewmodel.Started = true
-        TaskManager.AddConnection("ViewmodelApply", RunService.Heartbeat, Viewmodel.Update)
+        local bound = pcall(function()
+            RunService:BindToRenderStep("GS_ViewModel", Enum.RenderPriority.Last.Value + 5, Viewmodel.Update)
+        end)
+        if not bound then
+            TaskManager.AddConnection("ViewmodelApply", RunService.RenderStepped, Viewmodel.Update)
+        end
         if Library then
             Library.UnloadHooks = Library.UnloadHooks or {}
             table.insert(Library.UnloadHooks, Viewmodel.Shutdown)

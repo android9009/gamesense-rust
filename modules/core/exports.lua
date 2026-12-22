@@ -22,7 +22,6 @@ return {
     HitboxExpander = HitboxExpander,
     AirShot = AirShot,
     RapidFire = RapidFire,
-    AntiAim = AntiAim,
     LegitBot = LegitBot,
     BacktrackChams = BacktrackChams,
     Movement = Movement,

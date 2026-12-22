@@ -33,7 +33,6 @@ local manifest = {
         "modules/visual/visuals.lua",
 
         "modules/rage/rage.lua",
-        "modules/rage/antiaim.lua",
         "modules/rage/backtrack.lua",
         "modules/visual/esp.lua",
         "modules/visual/viewmodel.lua",

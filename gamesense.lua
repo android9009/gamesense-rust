@@ -3449,74 +3449,15 @@ do
         {Flag = "AimbotMultipointScale", Element = RageMultipointScale},
         {Flag = "AimbotFOV", Element = RageFovElement},
     })
-    local AA = Tabs.Rage:Section({Name = "Anti-aimbot angles", Side = "Right", Size = 0.4})
+    -- Анти-аим удалён полностью (модуль, флаги и логика), секция справа
+    -- теперь занята только "Other".
     local function UpdateRageRightSections()
         local gap = 19
         local availableHeight = math.max(0, Tabs.Rage.Items.Right.AbsoluteSize.Y - gap)
-        local otherHeight = math.floor(availableHeight * 0.6)
-        local antiAimHeight = availableHeight - otherHeight
-        Other.Items.Outline.Size = dim2(1, 0, 0, otherHeight)
-        AA.Items.Outline.Size = dim2(1, 0, 0, antiAimHeight)
+        Other.Items.Outline.Size = dim2(1, 0, 0, availableHeight)
     end
     Library:Connection(Tabs.Rage.Items.Right:GetPropertyChangedSignal("AbsoluteSize"), UpdateRageRightSections)
     task.defer(UpdateRageRightSections)
-    AA:Toggle({Name = "Enable anti-aim", Flag = "AAEnabled"})
-    -- Отправлять поворот головы на сервер (ReplicatedStorage.LookRemote), чтобы
-    -- анти-аим видели другие игроки. Если в какой-то игре сервер из-за этого
-    -- перестаёт засчитывать попадания - выключаем, и анти-аим остаётся локальным.
-    AA:Toggle({Name = "Replicate head", Flag = "AAReplicateHead", Default = true})
-    local PitchSlider
-    local PitchDropdown = AA:Dropdown({
-        Name = "Pitch",
-        Options = {"Off", "Down", "Up", "Zero", "Jitter", "Custom"},
-        Default = "Off",
-        Flag = "AAPitch",
-        Callback = function(value)
-            if PitchSlider and PitchSlider.SetVisible then
-                PitchSlider.SetVisible(value == "Custom")
-            elseif PitchSlider and PitchSlider.Items and PitchSlider.Items.Holder then
-                PitchSlider.Items.Holder.Visible = (value == "Custom")
-            end
-        end
-    })
-    PitchSlider = AA:Slider({Name = "Pitch angle", Min = -89, Max = 89, Suffix = "°", Default = 0, Flag = "AAPitchValue"})
-    if PitchSlider and PitchSlider.SetVisible then
-        PitchSlider.SetVisible(false)
-    elseif PitchSlider and PitchSlider.Items and PitchSlider.Items.Holder then
-        PitchSlider.Items.Holder.Visible = false
-    end
-    AA:Dropdown({Name = "Yaw", Options = {"At targets", "Local view"}, Default = "At targets", Flag = "AAYaw"})
-    local AASliders = {}
-    AA:Dropdown({
-        Name = "Yaw value",
-        Options = {"180", "Spin", "Jitter"},
-        Default = "180",
-        Flag = "AAYawValue",
-        Callback = function(value)
-            if not next(AASliders) then return end
-            for _, slider in pairs(AASliders) do
-                slider.Items.Slider.Visible = false
-            end
-            if value == "180" then
-                AASliders.YawOffset.Items.Slider.Visible = true
-            elseif value == "Spin" then
-                AASliders.SpinOffset.Items.Slider.Visible = true
-            elseif value == "Jitter" then
-                AASliders.JitterOffset1.Items.Slider.Visible = true
-                AASliders.JitterOffset2.Items.Slider.Visible = true
-                AASliders.JitterSpeed.Items.Slider.Visible = true
-            end
-        end
-    })
-    AASliders.YawOffset = AA:Slider({Name = "Yaw offset", Min = -180, Max = 180, Suffix = "°", Default = 0, Flag = "AAYawOffset"})
-    AASliders.SpinOffset = AA:Slider({Name = "Spin offset", Min = -180, Max = 180, Suffix = "°", Default = 0, Flag = "AASpinOffset"})
-    AASliders.JitterOffset1 = AA:Slider({Name = "Jitter offset 1", Min = -180, Max = 180, Suffix = "°", Default = 0, Flag = "AAJitOff1"})
-    AASliders.JitterOffset2 = AA:Slider({Name = "Jitter offset 2", Min = -180, Max = 180, Suffix = "°", Default = 0, Flag = "AAJitOff2"})
-    AASliders.JitterSpeed = AA:Slider({Name = "Jitter speed", Min = 0, Max = 30, Suffix = "t", Default = 5, Flag = "AAJitSpeed"})
-    AASliders.SpinOffset.Items.Slider.Visible = false
-    AASliders.JitterOffset1.Items.Slider.Visible = false
-    AASliders.JitterOffset2.Items.Slider.Visible = false
-    AASliders.JitterSpeed.Items.Slider.Visible = false
 end
 do
     local Page = Tabs.Aiming.Items.Page

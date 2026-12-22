@@ -2,11 +2,10 @@
 -- а в Luau лимит ~200 локальных регистров на функцию. Тело файла живёт в
 -- do ... end, наружу вынесены только реально используемые другими модулями
 -- имена - иначе компилятор падал: "Out of local registers ... exceeded 200".
-local RageBot, AntiAim
+local RageBot
 local BacktrackAim, BacktrackAimCache, BacktrackAimByChar, BacktrackAimHitboxes
 local HitboxExpander, RecoilKiller, NoSpread, AirShot, RapidFire
 local isPartVisible, autoInputPaused, ReposActive, clearReposActive, cachedNPCs
-local aaJitterTicks, aaJitterFlip
 do
  
 
@@ -35,17 +34,6 @@ RageBot = {
     GameShootHooked = false,   
     GameShootTried = false,    
 }
-
-AntiAim = {
-    Started = false,
-    OriginalAutoRotate = nil,
-    PinnedPosition = nil,    
-    PinnedCharacter = nil,   
-}
-
- 
-aaJitterTicks = 0
-aaJitterFlip = false
 
 local Hooks = {}
 cachedNPCs = {}
@@ -860,18 +848,12 @@ local function setupGameShootHook()
                     -- позиция призрака бектрека)
                     cam.CFrame = CFrame.lookAt(oldCFrame.Position, targetPoint)
                 end
-                -- Анти-аим на время выстрела снимаем: тело возвращаем в честный
-                -- разворот, иначе игра стреляет из повёрнутого тела и не попадает.
-                if AntiAim and AntiAim.Suspend then AntiAim.Suspend() end
                 local result = RageBot.GameShoot(...)
-                if AntiAim and AntiAim.Resume then AntiAim.Resume() end
                 cam.CFrame = oldCFrame
                 endBacktrackShot(repos)
                 return result
             end
-            if AntiAim and AntiAim.Suspend then AntiAim.Suspend() end
             local result = RageBot.GameShoot(...)
-            if AntiAim and AntiAim.Resume then AntiAim.Resume() end
             endBacktrackShot(repos)
             return result
         end)
@@ -2111,5 +2093,22 @@ do
     table.insert(Library.UnloadHooks, WeaponMods.Stop)
     WeaponMods.Start()
 end
+
+-- Стартуем модули бронебойно: nil или ошибка одного не должны ронять весь чит.
+local function safeStart(name, module)
+    if module and module.Start then
+        local ok, err = pcall(module.Start)
+        if not ok then
+            warn("[gamesense] " .. name .. " start failed: " .. tostring(err))
+        end
+    else
+        warn("[gamesense] module not loaded: " .. name)
+    end
+end
+safeStart("RageBot", RageBot)
+safeStart("RecoilKiller", RecoilKiller)
+safeStart("NoSpread", NoSpread)
+safeStart("AirShot", AirShot)
+safeStart("RapidFire", RapidFire)
 
 end -- rage
