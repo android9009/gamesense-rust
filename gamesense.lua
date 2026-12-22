@@ -3419,7 +3419,6 @@ do
     BindVisibility(RayRadiusToggle, {RayRadiusSlider})
     local MaxRangeToggle = Aimbot:Toggle({Name = "Infinite range", Flag = "AimbotMaxRange"})
     MaxRangeToggle.Items.Title.TextColor3 = RiskyColor
-    Aimbot:Toggle({Name = "Force scope", Flag = "AimbotCanScope"})
     Aimbot:Toggle({Name = "Lag compensation", Flag = "AimbotLagComp", Default = true})
 
     local ReachToggle = Aimbot:Toggle({Name = "Hitbox expander", Flag = "AimbotReach"})

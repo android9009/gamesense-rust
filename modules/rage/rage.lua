@@ -2018,12 +2018,6 @@ do
         else
             restoreAttr(tool, "range")
         end
-
-        if flag("AimbotCanScope", false) == true then
-            applyAttr(tool, "canScope", true)
-        else
-            restoreAttr(tool, "canScope")
-        end
     end
 
     function WeaponMods.Start()
