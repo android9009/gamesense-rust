@@ -3461,6 +3461,10 @@ do
     Library:Connection(Tabs.Rage.Items.Right:GetPropertyChangedSignal("AbsoluteSize"), UpdateRageRightSections)
     task.defer(UpdateRageRightSections)
     AA:Toggle({Name = "Enable anti-aim", Flag = "AAEnabled"})
+    -- Отправлять поворот головы на сервер (ReplicatedStorage.LookRemote), чтобы
+    -- анти-аим видели другие игроки. Если в какой-то игре сервер из-за этого
+    -- перестаёт засчитывать попадания - выключаем, и анти-аим остаётся локальным.
+    AA:Toggle({Name = "Replicate head", Flag = "AAReplicateHead", Default = true})
     local PitchSlider
     local PitchDropdown = AA:Dropdown({
         Name = "Pitch",
