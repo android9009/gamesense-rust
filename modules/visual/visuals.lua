@@ -1,4 +1,12 @@
-local World = {}
+-- ВАЖНО: рантайм грузится ОДНИМ чанком (loader.lua склеивает все модули),
+-- а в Luau лимит ~200 локальных регистров на функцию. Поэтому тело файла живёт
+-- в do ... end (его внутренние локалы освобождаются на конце блока), а наружу
+-- вынесены только те имена, которые реально используются другими модулями.
+-- Без этого компилятор падал: "Out of local registers ... exceeded limit 200".
+local ChamsRuntime, World, Effects, LocalTransparency
+local modelPosition, smoothstep, getChamsParts, partIsOccluded, spawnGhostOnHit, MAX_CHAM_TARGETS
+do
+World = {}
 local STEP = "GS_WorldApply"
 local SPARK = "rbxasset://textures/particles/sparkles_main.dds"
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
@@ -52,7 +60,7 @@ local WEATHER = {
 local snap, on, autoTime
 local cc, folder, anchor, emitters, curWeather = nil, nil, nil, {}, -1
 local boltNext, boltT0 = 0, nil
-local ChamsRuntime = {
+ChamsRuntime = {
     Started = false,
     BotScanTimer = 0,
     OcclusionTimer = 0,
@@ -71,10 +79,10 @@ local function chamsStyle(flagName)
     local style = Library and Library.Flags and Library.Flags[flagName]
     return style == "Normal" and "Normal" or "Flat"
 end
-local MAX_CHAM_TARGETS = 14
+MAX_CHAM_TARGETS = 14
 local MAX_CHAM_PARTS = 16
 local modelPartsCache = {}
-local function modelPosition(model)
+function modelPosition(model)
     local root = findRootPart(model)
     return root and root.Position or model:GetPivot().Position
 end
@@ -101,7 +109,7 @@ local function collectChamsParts(model)
     end
     return parts
 end
-local function getChamsParts(model)
+function getChamsParts(model)
     local cached = modelPartsCache[model]
     if cached then
         local valid = true
@@ -131,7 +139,7 @@ local function removeModelChams(model)
     Chams.RemoveModelParts(model)
     modelPartsCache[model] = nil
 end
-local function partIsOccluded(camera, part, character)
+function partIsOccluded(camera, part, character)
     local ignore = {character}
     if LocalPlayer.Character and LocalPlayer.Character ~= character then
         ignore[#ignore + 1] = LocalPlayer.Character
@@ -269,7 +277,7 @@ local ONSHOT_FADE = 1
 local MAX_GHOSTS = 4        
 local HIT_REMOTES = {"Hitmarker", "BulletHit"}   
 
-local function smoothstep(t)
+function smoothstep(t)
     return t * t * (3 - 2 * t)
 end
 
@@ -432,7 +440,7 @@ local function raycastTarget()
     return nil
 end
 
-local function spawnGhostOnHit(args)
+function spawnGhostOnHit(args)
     if flag("VisOnShot", false) ~= true then return end
     local target = locateTarget(args) or raycastTarget()
     if not target then return end
@@ -633,7 +641,7 @@ end
  
  
  
-local LocalTransparency = {Started = false}
+LocalTransparency = {Started = false}
 local lpAppliedParts = {}    
 local lpBots = {}            
 local lpBotScanTimer = 0
@@ -1093,7 +1101,7 @@ function World.Start()
     end
 end
 World.Start()
-local Effects = {}
+Effects = {}
 do
     local STEP = "GS_EffectsApply"
     local cam = Workspace.CurrentCamera
@@ -1386,3 +1394,5 @@ do
 end
 Effects.Start()
 
+
+end -- visuals

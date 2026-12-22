@@ -1,3 +1,13 @@
+-- ВАЖНО: рантайм грузится ОДНИМ чанком (loader.lua склеивает все модули),
+-- а в Luau лимит ~200 локальных регистров на функцию. Тело файла живёт в
+-- do ... end, наружу вынесены только реально используемые другими модулями
+-- имена - иначе компилятор падал: "Out of local registers ... exceeded 200".
+local RageBot, AntiAim
+local BacktrackAim, BacktrackAimCache, BacktrackAimByChar, BacktrackAimHitboxes
+local HitboxExpander, RecoilKiller, NoSpread, AirShot, RapidFire
+local isPartVisible, autoInputPaused, ReposActive, clearReposActive, cachedNPCs
+local aaJitterTicks, aaJitterFlip
+do
  
 
  
@@ -6,11 +16,11 @@
  
  
  
-local BacktrackAim = {}
-local BacktrackAimCache = {}    
-local BacktrackAimByChar = {}   
-local BacktrackAimHitboxes = {}  
-local RageBot = {
+BacktrackAim = {}
+BacktrackAimCache = {}    
+BacktrackAimByChar = {}   
+BacktrackAimHitboxes = {}  
+RageBot = {
     Started = false,
     Active = false,
     SilentOn = false,
@@ -26,7 +36,7 @@ local RageBot = {
     GameShootTried = false,    
 }
 
-local AntiAim = {
+AntiAim = {
     Started = false,
     OriginalAutoRotate = nil,
     PinnedPosition = nil,    
@@ -34,11 +44,11 @@ local AntiAim = {
 }
 
  
-local aaJitterTicks = 0
-local aaJitterFlip = false
+aaJitterTicks = 0
+aaJitterFlip = false
 
 local Hooks = {}
-local cachedNPCs = {}
+cachedNPCs = {}
 local npcScanTimer = 0
 
 local function scanBots(deltaTime)
@@ -139,7 +149,7 @@ local function findMagicBulletOrigin(cam, targetPart, targetPos, targetModel)
     return found
 end
 
-local function isPartVisible(cam, targetPart, targetPos, targetModel)
+function isPartVisible(cam, targetPart, targetPos, targetModel)
     if flag("AimbotMagicBullet", false) == true then
         return findMagicBulletOrigin(cam, targetPart, targetPos, targetModel) ~= nil
     end
@@ -633,7 +643,7 @@ local function getClosestTarget()
     return closestPart, closestPos, false
 end
 
-local function autoInputPaused()
+function autoInputPaused()
     -- Read the actual GUI state, not the old menuOpen/global flag.
     local window = Library and Library.Window
     if not window or not window.Parent or window.Visible ~= true then return false end
@@ -776,9 +786,9 @@ local function setupSilentAimHooks()
 end
 
 
-local ReposActive = {}   
+ReposActive = {}   
 
-local function clearReposActive()
+function clearReposActive()
     for model, saved in pairs(ReposActive) do
         pcall(function()
             if saved.Root and saved.Root.Parent then
@@ -850,12 +860,18 @@ local function setupGameShootHook()
                     -- позиция призрака бектрека)
                     cam.CFrame = CFrame.lookAt(oldCFrame.Position, targetPoint)
                 end
+                -- Анти-аим на время выстрела снимаем: тело возвращаем в честный
+                -- разворот, иначе игра стреляет из повёрнутого тела и не попадает.
+                if AntiAim and AntiAim.Suspend then AntiAim.Suspend() end
                 local result = RageBot.GameShoot(...)
+                if AntiAim and AntiAim.Resume then AntiAim.Resume() end
                 cam.CFrame = oldCFrame
                 endBacktrackShot(repos)
                 return result
             end
+            if AntiAim and AntiAim.Suspend then AntiAim.Suspend() end
             local result = RageBot.GameShoot(...)
+            if AntiAim and AntiAim.Resume then AntiAim.Resume() end
             endBacktrackShot(repos)
             return result
         end)
@@ -1227,7 +1243,7 @@ end
  
  
  
-local RecoilKiller = {
+RecoilKiller = {
     Started = false,
     ModRef = nil,      
     OldRecoil = nil,   
@@ -1321,7 +1337,7 @@ end
  
  
  
-local NoSpread = {
+NoSpread = {
     Started = false,
     ToolCache = {},      
     LastTool = nil,
@@ -1543,7 +1559,7 @@ end
  
  
  
-local AirShot = {
+AirShot = {
     Started = false,
     ModuleRef = nil,    
     OldCanShoot = nil,  
@@ -1658,7 +1674,7 @@ function AirShot.Shutdown()
 end
 
 
-local RapidFire = {
+RapidFire = {
     Started = false,
     ToolCache = {},
     LastTool = nil,
@@ -1816,7 +1832,7 @@ function RapidFire.Shutdown()
 end
 
 
-local HitboxExpander = {Started = false, Records = {}}
+HitboxExpander = {Started = false, Records = {}}
 RageBot.ExpandedParts = HitboxExpander.Records
 do
     local elapsed = 0.1
@@ -2095,3 +2111,5 @@ do
     table.insert(Library.UnloadHooks, WeaponMods.Stop)
     WeaponMods.Start()
 end
+
+end -- rage
