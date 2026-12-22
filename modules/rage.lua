@@ -887,7 +887,8 @@ function LagComp.Predict(model, part, pos, now)
     -- плюс время полёта снаряда, автоогню - довод по темпу до след. выстрела.
     local wstats = getWeaponStats(now)
     local cam = Workspace.CurrentCamera
-    local dist0 = cam and (pos - cam.CFrame.Position).Magnitude or 0
+    local origin = (flag("AimbotMagicBullet", false) == true) and (pos + Vector3.new(0, 30, 0)) or (cam and cam.CFrame.Position or nil)
+    local dist0 = origin and (pos - origin).Magnitude or 0
     if wstats then
         if wstats.Range and wstats.Range > 0 and dist0 > wstats.Range then
             return pos
