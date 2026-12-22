@@ -747,11 +747,10 @@ local function setupGameShootHook()
                 end
                 local oldCFrame = cam.CFrame
                 if magic then
-                    -- Magic bullet: пуля вылетает НЕ из вашего ствола, а из точки
-                    -- в 30 стадах над целью и летит вниз в неё. Стена/укрытие между
-                    -- вами и целью лучу не мешает. Камера ставится туда только
-                    -- на время вызова shoot и сразу возвращается обратно.
-                    cam.CFrame = CFrame.lookAt(targetPoint + Vector3.new(0, 30, 0), targetPoint)
+                    local targetModel = RageBot.TargetPart and RageBot.TargetPart:FindFirstAncestorOfClass("Model")
+                    local magicOrigin = findMagicBulletOrigin(cam, RageBot.TargetPart, targetPoint, targetModel)
+                        or (targetPoint + Vector3.new(0, 30, 0))
+                    cam.CFrame = CFrame.lookAt(magicOrigin, targetPoint)
                 else
                     -- Silent aim: наводим камеру на цель (цель — живой противник или
                     -- позиция призрака бектрека)
@@ -1771,7 +1770,7 @@ do
         -- FOV belongs to the expanded selection region, not the final body point.
         local projected = cam:WorldToViewportPoint(preferred)
         if projected.Z <= 0 or (Vector2.new(projected.X,projected.Y)-mousePos).Magnitude > maxDistance then return nil end
-        local magicOrigin = (flag("AimbotMagicBullet", false) == true) and (fallback + Vector3.new(0, 30, 0)) or nil
+        local magicOrigin = (flag("AimbotMagicBullet", false) == true) and (findMagicBulletOrigin(cam, part, fallback, model) or (fallback + Vector3.new(0, 30, 0))) or nil
         local origin, params = magicOrigin or cam.CFrame.Position, visibilityParams(cam,false)
         local function reachesBody(point)
             local result = Workspace:Raycast(origin,point-origin,params)
