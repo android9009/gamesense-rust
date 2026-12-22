@@ -6150,6 +6150,7 @@ do
 end
 
 do
+    local Page = Tabs.Skins.Items.Page
     for _, child in pairs(Page:GetChildren()) do
         if child:IsA("UIListLayout") then
             child.HorizontalFlex = Enum.UIFlexAlignment.None
