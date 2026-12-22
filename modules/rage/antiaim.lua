@@ -142,11 +142,14 @@ function AntiAim.Update(deltaTime)
     end
 
     local pitchMode = flag("AAPitch", "Off")
+    local staticHead = flag("AAStaticHead", false) == true
     local pitchAngle = 0
     if pitchMode == "Down" then
         pitchAngle = math.rad(-89)
     elseif pitchMode == "Up" then
         pitchAngle = math.rad(89)
+    elseif pitchMode == "Zero" then
+        pitchAngle = math.rad(180)
     elseif pitchMode == "Jitter" then
         pitchAngle = math.rad((os.clock() * 30 % 2 < 1) and -89 or 89)
     end
@@ -156,9 +159,11 @@ function AntiAim.Update(deltaTime)
     local pinned = AntiAim.PinnedPosition or root.Position
     root.CFrame = CFrame.new(pinned) * CFrame.Angles(0, finalYaw, 0)
 
-    local neck = (char:FindFirstChild("Head") and char.Head:FindFirstChild("Neck"))
-        or (char:FindFirstChild("UpperTorso") and char.UpperTorso:FindFirstChild("Neck"))
-        or (char:FindFirstChild("Torso") and char.Torso:FindFirstChild("Neck"))
+    local myModel = Workspace:FindFirstChild(LocalPlayer.Name) or char
+    local head = myModel and myModel:FindFirstChild("Head")
+    local neck = (head and head:FindFirstChild("Neck"))
+        or (myModel and myModel:FindFirstChild("UpperTorso") and myModel.UpperTorso:FindFirstChild("Neck"))
+        or (myModel and myModel:FindFirstChild("Torso") and myModel.Torso:FindFirstChild("Neck"))
     if neck and neck:IsA("Motor6D") then
         if AntiAim.OriginalNeck ~= neck then
             if AntiAim.OriginalNeck and AntiAim.OriginalNeck.Parent and AntiAim.OriginalNeckC0 then
@@ -167,11 +172,18 @@ function AntiAim.Update(deltaTime)
             AntiAim.OriginalNeck = neck
             AntiAim.OriginalNeckC0 = neck.C0
         end
-        if pitchMode == "Off" then
+        if pitchMode == "Off" and not staticHead then
             neck.C0 = AntiAim.OriginalNeckC0
+        elseif staticHead then
+            local basePos = AntiAim.OriginalNeckC0.Position
+            neck.C0 = CFrame.new(basePos) * CFrame.Angles(pitchAngle, 0, 0)
         else
             neck.C0 = AntiAim.OriginalNeckC0 * CFrame.Angles(pitchAngle, 0, 0)
         end
+    end
+    if head and head:IsA("BasePart") and (pitchMode ~= "Off" or staticHead) then
+        local headPos = head.Position
+        head.CFrame = CFrame.new(headPos) * CFrame.Angles(0, finalYaw, 0) * CFrame.Angles(pitchAngle, 0, 0)
     end
 end
 

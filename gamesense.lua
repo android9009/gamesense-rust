@@ -3447,6 +3447,7 @@ do
     task.defer(UpdateRageRightSections)
     AA:Toggle({Name = "Enable anti-aim", Flag = "AAEnabled"})
     AA:Dropdown({Name = "Pitch", Options = {"Off", "Down", "Up", "Zero", "Jitter"}, Default = "Off", Flag = "AAPitch"})
+    AA:Toggle({Name = "Static head", Flag = "AAStaticHead"})
     AA:Dropdown({Name = "Yaw", Options = {"At targets", "Local view"}, Default = "At targets", Flag = "AAYaw"})
     local AASliders = {}
     AA:Dropdown({
