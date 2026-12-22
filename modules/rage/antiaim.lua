@@ -201,8 +201,9 @@ function AntiAim.Update(deltaTime)
         end
         local n0 = AntiAim.OriginalNeckC0
         if pitchActive then
-            local rot = CFrame.Angles(0, 0, 0) * CFrame.Angles(pitchAngle, 0, 0)
-            neck.C0 = CFrame.new(n0.Position) * rot * n0.Rotation
+            local baseRot = staticHead and CFrame.Angles(-math.pi * 0.5, 0, math.pi) or n0.Rotation
+            local rot = CFrame.Angles(pitchAngle, 0, 0)
+            neck.C0 = CFrame.new(n0.Position) * rot * baseRot
         else
             neck.C0 = n0
         end
