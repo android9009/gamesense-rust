@@ -92,8 +92,54 @@ local function visibilityParams(camera, backtrack)
     return state.Params
 end
 
+local MAGIC_BULLET_OFFSETS = {
+    Vector3.new(0, 30, 0),
+    Vector3.new(0, 20, 0),
+    Vector3.new(0, 12, 0),
+    Vector3.new(0, 6, 0),
+    Vector3.new(0, 3, 0),
+    Vector3.new(6, 4, 0),
+    Vector3.new(-6, 4, 0),
+    Vector3.new(0, 4, 6),
+    Vector3.new(0, 4, -6),
+    Vector3.new(12, 4, 0),
+    Vector3.new(-12, 4, 0),
+    Vector3.new(0, 4, 12),
+    Vector3.new(0, 4, -12),
+    Vector3.new(6, 0, 0),
+    Vector3.new(-6, 0, 0),
+    Vector3.new(0, 0, 6),
+    Vector3.new(0, 0, -6),
+    Vector3.new(12, 0, 0),
+    Vector3.new(-12, 0, 0),
+    Vector3.new(0, 0, 12),
+    Vector3.new(0, 0, -12),
+}
+
+local function findMagicBulletOrigin(cam, targetPart, targetPos, targetModel)
+    local rayParams = visibilityParams(cam, false)
+    for _, offset in ipairs(MAGIC_BULLET_OFFSETS) do
+        local candidate = targetPos + offset
+        local result = Workspace:Raycast(candidate, targetPos - candidate, rayParams)
+        if not result then
+            return candidate
+        end
+        local inst = result.Instance
+        if inst and (inst == targetPart or (targetModel and inst:IsDescendantOf(targetModel))) then
+            return candidate
+        end
+        if inst and (not inst.CanCollide or inst.Transparency >= 0.85) then
+            return candidate
+        end
+    end
+    return nil
+end
+
 local function isPartVisible(cam, targetPart, targetPos, targetModel)
-    local origin = (flag("AimbotMagicBullet", false) == true) and (targetPos + Vector3.new(0, 30, 0)) or cam.CFrame.Position
+    if flag("AimbotMagicBullet", false) == true then
+        return findMagicBulletOrigin(cam, targetPart, targetPos, targetModel) ~= nil
+    end
+    local origin = cam.CFrame.Position
     local dir = targetPos - origin
     local rayParams = visibilityParams(cam, false)
 
