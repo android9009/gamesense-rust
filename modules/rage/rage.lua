@@ -1996,6 +1996,16 @@ do
     end
 
     function WeaponMods.Update()
+        local autoPistol = flag("AimbotAutoFireMode", false) == true
+        local rayRadiusOn = flag("AimbotRayRadius", false) == true
+        local maxRangeOn = flag("AimbotMaxRange", false) == true
+        if not autoPistol and not rayRadiusOn and not maxRangeOn then
+            if next(WeaponMods.Originals) then
+                WeaponMods.RestoreAll()
+            end
+            return
+        end
+
         local char = LocalPlayer.Character
         local tool = char and char:FindFirstChildOfClass("Tool") or nil
         if WeaponMods.LastTool and WeaponMods.LastTool ~= tool then
@@ -2004,20 +2014,20 @@ do
         WeaponMods.LastTool = tool
         if not tool then return end
 
-        if flag("AimbotAutoFireMode", false) == true then
+        if autoPistol then
             applyAttr(tool, "fireMode", "Auto")
         else
             restoreAttr(tool, "fireMode")
         end
 
-        if flag("AimbotRayRadius", false) == true then
+        if rayRadiusOn then
             local r = tonumber(flag("AimbotRayRadiusValue", 3)) or 3
             applyAttr(tool, "rayRadius", r)
         else
             restoreAttr(tool, "rayRadius")
         end
 
-        if flag("AimbotMaxRange", false) == true then
+        if maxRangeOn then
             applyAttr(tool, "range", 9999)
         else
             restoreAttr(tool, "range")
