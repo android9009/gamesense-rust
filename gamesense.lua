@@ -3446,6 +3446,7 @@ do
     Library:Connection(Tabs.Rage.Items.Right:GetPropertyChangedSignal("AbsoluteSize"), UpdateRageRightSections)
     task.defer(UpdateRageRightSections)
     AA:Toggle({Name = "Enable anti-aim", Flag = "AAEnabled"})
+    AA:Dropdown({Name = "Pitch", Options = {"Off", "Down", "Up", "Zero", "Jitter"}, Default = "Off", Flag = "AAPitch"})
     AA:Dropdown({Name = "Yaw", Options = {"At targets", "Local view"}, Default = "At targets", Flag = "AAYaw"})
     local AASliders = {}
     AA:Dropdown({

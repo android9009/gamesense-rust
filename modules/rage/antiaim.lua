@@ -57,29 +57,41 @@ function AntiAim.Update(deltaTime)
 
     if yawMode == "At targets" then
         local closestTarget = nil
-        local minDist = math.huge
+        local bestScore = math.huge
+        local viewCenter = cam and (cam.ViewportSize * 0.5) or nil
+        local camPos = cam and cam.CFrame.Position or root.Position
+        local camLook = cam and cam.CFrame.LookVector or Vector3.new(0, 0, -1)
+
+        local function consider(tRoot)
+            if not tRoot then return end
+            local toTarget = tRoot.Position - camPos
+            local dist = toTarget.Magnitude
+            if dist < 1e-4 then return end
+            local dirUnit = toTarget / dist
+            local angle = math.acos(math.clamp(camLook:Dot(dirUnit), -1, 1))
+            local score = angle
+            if cam and viewCenter then
+                local screen, onScreen = cam:WorldToViewportPoint(tRoot.Position)
+                if onScreen and screen.Z > 0 then
+                    score = (Vector2.new(screen.X, screen.Y) - viewCenter).Magnitude / math.max(viewCenter.Magnitude, 1)
+                else
+                    score = 2 + angle
+                end
+            end
+            if score < bestScore then
+                bestScore = score
+                closestTarget = tRoot
+            end
+        end
+
         for _, p in ipairs(Players:GetPlayers()) do
             if p ~= LocalPlayer and Entity.IsAlive(p) and Entity.IsEnemy(p) then
-                local tRoot = Entity.GetRootPart(p)
-                if tRoot then
-                    local d = (tRoot.Position - root.Position).Magnitude
-                    if d < minDist then
-                        minDist = d
-                        closestTarget = tRoot
-                    end
-                end
+                consider(Entity.GetRootPart(p))
             end
         end
         if not closestTarget and #cachedNPCs > 0 then
             for _, bot in ipairs(cachedNPCs) do
-                local bRoot = findRootPart(bot)
-                if bRoot then
-                    local d = (bRoot.Position - root.Position).Magnitude
-                    if d < minDist then
-                        minDist = d
-                        closestTarget = bRoot
-                    end
-                end
+                consider(findRootPart(bot))
             end
         end
         if closestTarget then
@@ -125,10 +137,20 @@ function AntiAim.Update(deltaTime)
         yawOffset = math.rad(chosen)
     end
 
+    local pitchMode = flag("AAPitch", "Off")
+    local pitchAngle = 0
+    if pitchMode == "Down" then
+        pitchAngle = math.rad(-89)
+    elseif pitchMode == "Up" then
+        pitchAngle = math.rad(89)
+    elseif pitchMode == "Jitter" then
+        pitchAngle = math.rad((os.clock() * 30 % 2 < 1) and -89 or 89)
+    end
+
     local finalYaw = baseYaw + yawOffset
      
     local pinned = AntiAim.PinnedPosition or root.Position
-    root.CFrame = CFrame.new(pinned) * CFrame.Angles(0, finalYaw, 0)
+    root.CFrame = CFrame.new(pinned) * CFrame.Angles(0, finalYaw, 0) * CFrame.Angles(pitchAngle, 0, 0)
 end
 
 function AntiAim.Start()
