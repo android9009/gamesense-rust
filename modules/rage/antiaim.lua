@@ -103,23 +103,92 @@ function AntiAim.ResetHead()
     end
 end
 
--- Снимаем анти-аим на время выстрела: тело возвращаем в реальный разворот
--- (в сторону камеры - туда же, куда её наводит рейдж), иначе игра стреляет из
--- повёрнутого на 180 градусов тела и попаданий нет.
+-- «Незаметное» снятие анти-аима на время выстрела:
+--   1) Suspend и Resume вызываются внутри ОДНОГО вызова shoot, то есть в одном
+--      кадре - ни репликация, ни рендер не успевают увидеть "честное" тело.
+--   2) Resume сразу возвращает анти-аимный разворот (по сохранённому yaw), а не
+--      ждёт следующего кадра, поэтому подёргивания тела не видно даже локально.
+--   3) Позиция берётся живая (root.Position), поэтому физика/движение не ломаются.
 function AntiAim.Suspend()
+    AntiAim.SuspendDepth = (AntiAim.SuspendDepth or 0) + 1
+    if AntiAim.SuspendDepth > 1 then return end
     local char = LocalPlayer.Character
     local root = char and findRootPart(char)
     if not root then return end
     AntiAim.Suspended = true
     AntiAim.SuspendAt = os.clock()
-    local yaw = AntiAim.CameraYaw()
+    local honestYaw = AntiAim.CameraYaw()
+    pcall(function()
+        root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, honestYaw, 0)
+    end)
+end
+
+function AntiAim.Resume()
+    AntiAim.SuspendDepth = math.max(0, (AntiAim.SuspendDepth or 1) - 1)
+    if AntiAim.SuspendDepth > 0 then return end
+    AntiAim.Suspended = false
+    local char = LocalPlayer.Character
+    local root = char and findRootPart(char)
+    local yaw = AntiAim.LastBodyYaw
+    if not (root and yaw) then return end
+    -- Возвращаем анти-аимный разворот в том же кадре.
     pcall(function()
         root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, yaw, 0)
     end)
 end
 
-function AntiAim.Resume()
-    AntiAim.Suspended = false
+-- Второй (независимый от filtergc) способ поймать момент выстрела: оборачиваем
+-- __namecall и на FireServer "стрелковых" ремоутов снимаем анти-аим ровно на
+-- время отправки пакета. Это тот же кадр, поэтому снаружи ничего не видно.
+function AntiAim.IsShotRemote(remote)
+    if not remote then return false end
+    local ok, name = pcall(function() return remote.Name end)
+    if not ok or type(name) ~= "string" then return false end
+    local lower = string.lower(name)
+    for _, word in ipairs({"shoot", "fire", "shot", "hit", "bullet", "damage"}) do
+        if lower:find(word, 1, true) then return true end
+    end
+    return false
+end
+
+function AntiAim.InstallShotHook()
+    if AntiAim.ShotHookInstalled then return true end
+    if type(getrawmetatable) ~= "function" or type(setreadonly) ~= "function" then return false end
+    local ok = pcall(function()
+        local mt = getrawmetatable(game)
+        if type(mt) ~= "table" then error("no metatable") end
+        local original = mt.__namecall
+        if type(original) ~= "function" then error("no __namecall") end
+        AntiAim.OldNamecall = original
+        local wrapper = function(self, ...)
+            if getnamecallmethod and getnamecallmethod() == "FireServer" and AntiAim.IsShotRemote(self) then
+                AntiAim.Suspend()
+                local results = table.pack(pcall(original, self, ...))
+                AntiAim.Resume()
+                if not results[1] then return nil end
+                return table.unpack(results, 2, results.n)
+            end
+            return original(self, ...)
+        end
+        if type(newcclosure) == "function" then wrapper = newcclosure(wrapper) end
+        setreadonly(mt, false)
+        mt.__namecall = wrapper
+        setreadonly(mt, true)
+        AntiAim.ShotHookInstalled = true
+    end)
+    return ok and AntiAim.ShotHookInstalled == true
+end
+
+function AntiAim.RemoveShotHook()
+    if not AntiAim.ShotHookInstalled or not AntiAim.OldNamecall then return end
+    pcall(function()
+        local mt = getrawmetatable(game)
+        setreadonly(mt, false)
+        mt.__namecall = AntiAim.OldNamecall
+        setreadonly(mt, true)
+    end)
+    AntiAim.OldNamecall = nil
+    AntiAim.ShotHookInstalled = false
 end
 
 function AntiAim.SyncHeadLook(pitchAngle)
@@ -167,6 +236,7 @@ function AntiAim.Update()
     if AntiAim.Suspended then
         if AntiAim.SuspendAt and (os.clock() - AntiAim.SuspendAt) < 0.2 then return end
         AntiAim.Suspended = false
+        AntiAim.SuspendDepth = 0
     end
 
     if not enabled or not hum or hum.Health <= 0 or not root then
@@ -239,13 +309,16 @@ function AntiAim.Update()
     -- стрельбы тело тоже оставляем в честном развороте, иначе будут промахи.
     local firingNow = UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
         or flag("AimbotAutoFire", false) == true
-    local hookHandlesShots = RageBot and RageBot.GameShootHooked
+    local hookHandlesShots = (RageBot and RageBot.GameShootHooked) or AntiAim.ShotHookInstalled
 
     -- Yaw -> тело. Позиция живая (root.Position), ничего не пиним.
-    if math.abs(yawAngle) > 1e-4 and not (firingNow and not hookHandlesShots) then
-        pcall(function()
-            root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, baseYaw + yawAngle, 0)
-        end)
+    if math.abs(yawAngle) > 1e-4 then
+        AntiAim.LastBodyYaw = baseYaw + yawAngle
+        if not (firingNow and not hookHandlesShots) then
+            pcall(function()
+                root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, AntiAim.LastBodyYaw, 0)
+            end)
+        end
     end
 
     -- Pitch -> только голова.
@@ -285,6 +358,7 @@ function AntiAim.Start()
     AntiAim.Started = true
     pcall(function() RunService:UnbindFromRenderStep("GS_AntiAim") end)
     RunService:BindToRenderStep("GS_AntiAim", Enum.RenderPriority.Last.Value, AntiAim.Update)
+    AntiAim.InstallShotHook()
     if Library then
         Library.UnloadHooks = Library.UnloadHooks or {}
         table.insert(Library.UnloadHooks, AntiAim.Shutdown)
@@ -294,6 +368,7 @@ end
 function AntiAim.Shutdown()
     pcall(function() RunService:UnbindFromRenderStep("GS_AntiAim") end)
     TaskManager.RemoveConnection("AntiAimApply")
+    AntiAim.RemoveShotHook()
     AntiAim.ResetHead()
     if AntiAim.OriginalHumanoid and AntiAim.OriginalHumanoid.Parent then
         AntiAim.OriginalHumanoid.AutoRotate = AntiAim.OriginalAutoRotate
@@ -301,6 +376,7 @@ function AntiAim.Shutdown()
     AntiAim.OriginalHumanoid, AntiAim.OriginalAutoRotate = nil, nil
     AntiAim.Started = false
     AntiAim.Suspended = false
+    AntiAim.SuspendDepth = 0
     aaJitterTicks = 0
     aaJitterFlip = false
     AntiAim.LookRemote = nil
