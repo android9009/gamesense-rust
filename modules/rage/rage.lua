@@ -1947,3 +1947,92 @@ do
     table.insert(Library.UnloadHooks, HitboxExpander.Stop)
     HitboxExpander.Start()
 end
+
+local WeaponMods = {Originals = {}, LastTool = nil}
+do
+    local function applyAttr(tool, attr, value)
+        local ok, cur = pcall(function() return tool:GetAttribute(attr) end)
+        if not ok or cur == nil then return end
+        local rec = WeaponMods.Originals[tool]
+        if not rec then
+            rec = {}
+            WeaponMods.Originals[tool] = rec
+        end
+        if rec[attr] == nil then
+            rec[attr] = cur
+        end
+        if cur ~= value then
+            pcall(function() tool:SetAttribute(attr, value) end)
+        end
+    end
+
+    local function restoreAttr(tool, attr)
+        local rec = WeaponMods.Originals[tool]
+        if not rec or rec[attr] == nil then return end
+        pcall(function() tool:SetAttribute(attr, rec[attr]) end)
+        rec[attr] = nil
+    end
+
+    function WeaponMods.RestoreTool(tool)
+        local rec = WeaponMods.Originals[tool]
+        if not rec then return end
+        if tool and tool.Parent then
+            for attr, orig in pairs(rec) do
+                pcall(function() tool:SetAttribute(attr, orig) end)
+            end
+        end
+        WeaponMods.Originals[tool] = nil
+    end
+
+    function WeaponMods.RestoreAll()
+        for tool in pairs(WeaponMods.Originals) do
+            WeaponMods.RestoreTool(tool)
+        end
+        WeaponMods.LastTool = nil
+    end
+
+    function WeaponMods.Update()
+        local char = LocalPlayer.Character
+        local tool = char and char:FindFirstChildOfClass("Tool") or nil
+        if WeaponMods.LastTool and WeaponMods.LastTool ~= tool then
+            WeaponMods.RestoreTool(WeaponMods.LastTool)
+        end
+        WeaponMods.LastTool = tool
+        if not tool then return end
+
+        if flag("AimbotAutoFireMode", false) == true then
+            applyAttr(tool, "fireMode", "Auto")
+        else
+            restoreAttr(tool, "fireMode")
+        end
+
+        if flag("AimbotRayRadius", false) == true then
+            local r = tonumber(flag("AimbotRayRadiusValue", 3)) or 3
+            applyAttr(tool, "rayRadius", r)
+        else
+            restoreAttr(tool, "rayRadius")
+        end
+
+        if flag("AimbotMaxRange", false) == true then
+            applyAttr(tool, "range", 9999)
+        else
+            restoreAttr(tool, "range")
+        end
+
+        if flag("AimbotCanScope", false) == true then
+            applyAttr(tool, "canScope", true)
+        else
+            restoreAttr(tool, "canScope")
+        end
+    end
+
+    function WeaponMods.Start()
+        TaskManager.AddConnection("WeaponMods", RunService.RenderStepped, WeaponMods.Update)
+    end
+    function WeaponMods.Stop()
+        TaskManager.RemoveConnection("WeaponMods")
+        WeaponMods.RestoreAll()
+    end
+    table.insert(Library.UnloadHooks, WeaponMods.Stop)
+    WeaponMods.Start()
+end

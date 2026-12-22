@@ -3404,6 +3404,22 @@ do
         RapidFireSlider.Items.Title.TextColor3 = RiskyColor
     end
     BindVisibility(RapidFireToggle, {RapidFireSlider})
+    local AutoPistolToggle = Aimbot:Toggle({Name = "Auto pistol", Flag = "AimbotAutoFireMode"})
+    AutoPistolToggle.Items.Title.TextColor3 = RiskyColor
+    local RayRadiusToggle = Aimbot:Toggle({Name = "Bullet radius", Flag = "AimbotRayRadius"})
+    RayRadiusToggle.Items.Title.TextColor3 = RiskyColor
+    local RayRadiusSlider = Aimbot:Slider({
+        Name = "Radius",
+        Min = 0.5,
+        Max = 10,
+        Default = 3,
+        Decimal = 0.1,
+        Flag = "AimbotRayRadiusValue"
+    })
+    BindVisibility(RayRadiusToggle, {RayRadiusSlider})
+    local MaxRangeToggle = Aimbot:Toggle({Name = "Infinite range", Flag = "AimbotMaxRange"})
+    MaxRangeToggle.Items.Title.TextColor3 = RiskyColor
+    Aimbot:Toggle({Name = "Force scope", Flag = "AimbotCanScope"})
     Aimbot:Toggle({Name = "Lag compensation", Flag = "AimbotLagComp", Default = true})
 
     local ReachToggle = Aimbot:Toggle({Name = "Hitbox expander", Flag = "AimbotReach"})
