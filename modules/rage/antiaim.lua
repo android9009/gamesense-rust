@@ -152,6 +152,8 @@ function AntiAim.Update(deltaTime)
         pitchAngle = math.rad(180)
     elseif pitchMode == "Jitter" then
         pitchAngle = math.rad((os.clock() * 30 % 2 < 1) and -89 or 89)
+    elseif pitchMode == "Custom" then
+        pitchAngle = math.rad(math.clamp(tonumber(flag("AAPitchValue", 0)) or 0, -89, 89))
     end
 
     local finalYaw = baseYaw + yawOffset
@@ -180,10 +182,6 @@ function AntiAim.Update(deltaTime)
         else
             neck.C0 = AntiAim.OriginalNeckC0 * CFrame.Angles(pitchAngle, 0, 0)
         end
-    end
-    if head and head:IsA("BasePart") and (pitchMode ~= "Off" or staticHead) then
-        local headPos = head.Position
-        head.CFrame = CFrame.new(headPos) * CFrame.Angles(0, finalYaw, 0) * CFrame.Angles(pitchAngle, 0, 0)
     end
 end
 
