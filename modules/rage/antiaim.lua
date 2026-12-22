@@ -176,7 +176,7 @@ function AntiAim.Update(deltaTime)
         or (head and head:FindFirstChild("Neck"))
         or (myModel and myModel:FindFirstChild("UpperTorso") and myModel.UpperTorso:FindFirstChild("Neck"))
 
-    local pitchActive = (pitchMode ~= "Off" or staticHead)
+    local pitchActive = (pitchMode ~= "Off")
     local ps = LocalPlayer:FindFirstChild("PlayerScripts")
     local headLook = ps and ps:FindFirstChild("HeadLook")
     if headLook and headLook:IsA("LocalScript") then
@@ -201,7 +201,7 @@ function AntiAim.Update(deltaTime)
         end
         local n0 = AntiAim.OriginalNeckC0
         if pitchActive then
-            local baseRot = staticHead and CFrame.Angles(-math.pi * 0.5, 0, math.pi) or n0.Rotation
+            local baseRot = CFrame.Angles(-math.pi * 0.5, 0, math.pi)
             local rot = CFrame.Angles(pitchAngle, 0, 0)
             neck.C0 = CFrame.new(n0.Position) * rot * baseRot
         else

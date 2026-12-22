@@ -3461,9 +3461,26 @@ do
     Library:Connection(Tabs.Rage.Items.Right:GetPropertyChangedSignal("AbsoluteSize"), UpdateRageRightSections)
     task.defer(UpdateRageRightSections)
     AA:Toggle({Name = "Enable anti-aim", Flag = "AAEnabled"})
-    local PitchDropdown = AA:Dropdown({Name = "Pitch", Options = {"Off", "Down", "Up", "Zero", "Jitter", "Custom"}, Default = "Off", Flag = "AAPitch"})
-    local PitchSlider = AA:Slider({Name = "Pitch angle", Min = -89, Max = 89, Suffix = "°", Default = 0, Flag = "AAPitchValue"})
-    AA:Toggle({Name = "Static head", Flag = "AAStaticHead"})
+    local PitchSlider
+    local PitchDropdown = AA:Dropdown({
+        Name = "Pitch",
+        Options = {"Off", "Down", "Up", "Zero", "Jitter", "Custom"},
+        Default = "Off",
+        Flag = "AAPitch",
+        Callback = function(value)
+            if PitchSlider and PitchSlider.SetVisible then
+                PitchSlider.SetVisible(value == "Custom")
+            elseif PitchSlider and PitchSlider.Items and PitchSlider.Items.Holder then
+                PitchSlider.Items.Holder.Visible = (value == "Custom")
+            end
+        end
+    })
+    PitchSlider = AA:Slider({Name = "Pitch angle", Min = -89, Max = 89, Suffix = "°", Default = 0, Flag = "AAPitchValue"})
+    if PitchSlider and PitchSlider.SetVisible then
+        PitchSlider.SetVisible(false)
+    elseif PitchSlider and PitchSlider.Items and PitchSlider.Items.Holder then
+        PitchSlider.Items.Holder.Visible = false
+    end
     AA:Dropdown({Name = "Yaw", Options = {"At targets", "Local view"}, Default = "At targets", Flag = "AAYaw"})
     local AASliders = {}
     AA:Dropdown({
