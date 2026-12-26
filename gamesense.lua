@@ -3451,12 +3451,33 @@ do
     })
     -- Анти-аим удалён полностью (модуль, флаги и логика), секция справа
     -- теперь занята только "Other".
+    -- Правая колонка теперь содержит одну секцию "Other". Растягивать её на всю
+    -- высоту колонки нельзя: получается огромная пустая рамка. Поэтому высота
+    -- секции = высота её содержимого (с отступами), но не больше самой колонки -
+    -- если контента больше, чем места, секция заполняет колонку и скроллится.
     local function UpdateRageRightSections()
+        local column = Tabs.Rage.Items.Right
         local gap = 19
-        local availableHeight = math.max(0, Tabs.Rage.Items.Right.AbsoluteSize.Y - gap)
-        Other.Items.Outline.Size = dim2(1, 0, 0, availableHeight)
+        local availableHeight = math.max(0, column.AbsoluteSize.Y - gap)
+        local contentHeight = 0
+        local elements = Other.Items and Other.Items.Elements
+        if elements then
+            contentHeight = elements.AbsoluteSize.Y or 0
+        end
+        local wanted = availableHeight
+        if contentHeight > 0 then
+            -- 19px сверху (Position.Y у списка) + 20px снизу (градиент/скроллбар)
+            wanted = math.min(availableHeight, contentHeight + 39)
+        end
+        if wanted <= 0 then wanted = availableHeight end
+        Other.Items.Outline.Size = dim2(1, 0, 0, math.max(80, math.floor(wanted)))
     end
     Library:Connection(Tabs.Rage.Items.Right:GetPropertyChangedSignal("AbsoluteSize"), UpdateRageRightSections)
+    local rightElements = Other.Items and Other.Items.Elements
+    if rightElements then
+        -- Пересчитываем и когда меняется сам список (первый показ таба, скрытые элементы).
+        Library:Connection(rightElements:GetPropertyChangedSignal("AbsoluteSize"), UpdateRageRightSections)
+    end
     task.defer(UpdateRageRightSections)
 end
 do
