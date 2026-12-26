@@ -2,26 +2,48 @@
 local BASE = "https://raw.githubusercontent.com/android9009/gamesense-rust/arena/1d125a41-gamesense-rust/"
 assert(type(loadstring) == "function", "Gamesense requires loadstring support")
 
-local function fetch(path)
-    -- HttpGet on executors randomly dies with TLS/schannel handshake errors:
-    -- retry a few times instead of failing the whole load.
+local function httpGet(url)
+    local ok, body = pcall(function() return game:HttpGet(url, true) end)
+    if ok and type(body) == "string" and body ~= ""
+        and not body:match("^%s*404:") and not body:match("^%s*<") then
+        return true, body
+    end
+    return false, ok and ("empty/invalid response: " .. tostring(body):sub(1, 160)) or tostring(body)
+end
+
+local function sleep(seconds)
+    if task and task.wait then
+        task.wait(seconds)
+    elseif wait then
+        wait(seconds)
+    end
+end
+
+-- required = true -> ошибка (для UI), иначе просто nil и предупреждение.
+-- Плюс обход кэша GitHub raw: первая попытка по чистому URL, дальше с ?nocache=,
+-- иначе после удаления/переименования модуля CDN ещё какое-то время отдаёт
+-- старый loader.lua и модуль, которого уже нет в репозитории, падает с 404.
+local function fetch(path, required)
     local lastError = "unknown error"
-    for attempt = 1, 5 do
-        local ok, body = pcall(function() return game:HttpGet(BASE .. path, true) end)
-        if ok and type(body) == "string" and body ~= ""
-            and not body:match("^%s*404:") and not body:match("^%s*<") then
+    for attempt = 1, 6 do
+        local url = BASE .. path
+        if attempt > 1 then
+            url = url .. "?nocache=" .. tostring(os.time()) .. "_" .. tostring(attempt)
+        end
+        local ok, body = httpGet(url)
+        if ok then
             return body
         end
-        lastError = ok and ("empty/invalid response: " .. tostring(body):sub(1, 160)) or tostring(body)
-        if attempt < 5 then
-            if task and task.wait then
-                task.wait(0.6 * attempt)
-            elseif wait then
-                wait(0.6 * attempt)
-            end
+        lastError = body
+        if attempt < 6 then
+            sleep(0.6 * attempt)
         end
     end
-    error("[Gamesense] Download failed after 5 attempts: " .. path .. "\n" .. lastError, 0)
+    if required then
+        error("[Gamesense] Download failed after 6 attempts: " .. path .. "\n" .. lastError, 0)
+    end
+    warn("[Gamesense] module skipped (download failed): " .. path .. " -> " .. tostring(lastError))
+    return nil
 end
 
  
@@ -43,11 +65,15 @@ local manifest = {
         "modules/core/exports.lua",
     },
 }
-local uiSource = fetch(manifest.ui)
+local uiSource = fetch(manifest.ui, true)
 local chunks = {"local __GS_UI = ...\n"}
 local sourceMap, currentLine = {}, 2
 for _, path in ipairs(manifest.sources) do
-    local source = fetch(path)
+    local source = fetch(path, false)
+    if not source then
+        -- Модуль не скачался (404/сеть) - пропускаем, чит всё равно грузится.
+        source = "\n-- MISSING MODULE: " .. path .. "\n"
+    end
     local chunk = "\n-- SOURCE: " .. path .. "\n" .. source .. "\n"
     local _, newlines = chunk:gsub("\n", "")
     sourceMap[#sourceMap + 1] = {Path = path, First = currentLine + 2, Last = currentLine + newlines - 1}
